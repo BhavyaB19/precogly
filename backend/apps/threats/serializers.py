@@ -8,6 +8,7 @@ from rest_framework import serializers
 from .models import (
     ComponentInstanceCountermeasure,
     ComponentInstanceCountermeasureStandard,
+    ComponentInstanceCountermeasureTest,
     ComponentInstanceThreat,
     ComponentLibraryThreat,
     CountermeasureComment,
@@ -16,6 +17,7 @@ from .models import (
     ExternalTaxonomy,
     FlowInstanceCountermeasure,
     FlowInstanceCountermeasureStandard,
+    FlowInstanceCountermeasureTest,
     PentestFinding,
     Risk,
     RiskThreat,
@@ -363,6 +365,14 @@ class ComponentInstanceCountermeasureSerializer(serializers.ModelSerializer):
     countermeasure_description = serializers.CharField(required=False, allow_blank=True, write_only=True)
     control_type = serializers.CharField(required=False, allow_blank=True, write_only=True)
 
+    # Evidence required when transitioning to 'verified'
+    verification_evidence = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        write_only=True,
+        help_text="Required (non-empty) when setting status to 'verified'.",
+    )
+
     class Meta:
         model = ComponentInstanceCountermeasure
         fields = [
@@ -376,6 +386,7 @@ class ComponentInstanceCountermeasureSerializer(serializers.ModelSerializer):
             "control_type_display",
             "effectiveness",
             "status",
+            "verification_evidence",
             "priority",
             "due_date",
             "external_ticket_url",
@@ -418,6 +429,48 @@ class ComponentInstanceCountermeasureSerializer(serializers.ModelSerializer):
         if obj.countermeasure_library:
             return obj.countermeasure_library.control_type
         return None
+
+    def validate(self, data):
+        """Reject a transition to 'verified' unless non-empty evidence is supplied."""
+        new_status = data.get("status")
+        if new_status == ComponentInstanceCountermeasure.Status.VERIFIED:
+            evidence = data.get("verification_evidence", "").strip()
+            if not evidence:
+                raise serializers.ValidationError(
+                    {
+                        "verification_evidence": (
+                            "Evidence is required when setting status to 'verified'. "
+                            "Please describe the verification test or link to proof."
+                        )
+                    }
+                )
+        return data
+
+    def update(self, instance, validated_data):
+        """Atomically update status and create a VerificationTest record when verifying."""
+        verification_evidence = validated_data.pop("verification_evidence", "").strip()
+        new_status = validated_data.get("status")
+
+        with transaction.atomic():
+            instance = super().update(instance, validated_data)
+
+            if new_status == ComponentInstanceCountermeasure.Status.VERIFIED and verification_evidence:
+                cm_name = (
+                    instance.countermeasure_name
+                    or (instance.countermeasure_library.name if instance.countermeasure_library else "Countermeasure")
+                )
+                test = VerificationTest.objects.create(
+                    name=f"Verification of '{cm_name}'",
+                    method=VerificationTest.Method.CODE_REVIEW,
+                    passed=True,
+                    evidence=verification_evidence,
+                )
+                ComponentInstanceCountermeasureTest.objects.create(
+                    component_countermeasure=instance,
+                    verification_test=test,
+                )
+
+        return instance
 
 
 class FlowInstanceCountermeasureSerializer(serializers.ModelSerializer):
@@ -438,6 +491,14 @@ class FlowInstanceCountermeasureSerializer(serializers.ModelSerializer):
     countermeasure_description = serializers.CharField(required=False, allow_blank=True, write_only=True)
     control_type = serializers.CharField(required=False, allow_blank=True, write_only=True)
 
+    # Evidence required when transitioning to 'verified'
+    verification_evidence = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        write_only=True,
+        help_text="Required (non-empty) when setting status to 'verified'.",
+    )
+
     class Meta:
         model = FlowInstanceCountermeasure
         fields = [
@@ -451,6 +512,7 @@ class FlowInstanceCountermeasureSerializer(serializers.ModelSerializer):
             "control_type_display",
             "effectiveness",
             "status",
+            "verification_evidence",
             "priority",
             "due_date",
             "external_ticket_url",
@@ -493,6 +555,48 @@ class FlowInstanceCountermeasureSerializer(serializers.ModelSerializer):
         if obj.countermeasure_library:
             return obj.countermeasure_library.control_type
         return None
+
+    def validate(self, data):
+        """Reject a transition to 'verified' unless non-empty evidence is supplied."""
+        new_status = data.get("status")
+        if new_status == FlowInstanceCountermeasure.Status.VERIFIED:
+            evidence = data.get("verification_evidence", "").strip()
+            if not evidence:
+                raise serializers.ValidationError(
+                    {
+                        "verification_evidence": (
+                            "Evidence is required when setting status to 'verified'. "
+                            "Please describe the verification test or link to proof."
+                        )
+                    }
+                )
+        return data
+
+    def update(self, instance, validated_data):
+        """Atomically update status and create a VerificationTest record when verifying."""
+        verification_evidence = validated_data.pop("verification_evidence", "").strip()
+        new_status = validated_data.get("status")
+
+        with transaction.atomic():
+            instance = super().update(instance, validated_data)
+
+            if new_status == FlowInstanceCountermeasure.Status.VERIFIED and verification_evidence:
+                cm_name = (
+                    instance.countermeasure_name
+                    or (instance.countermeasure_library.name if instance.countermeasure_library else "Countermeasure")
+                )
+                test = VerificationTest.objects.create(
+                    name=f"Verification of '{cm_name}'",
+                    method=VerificationTest.Method.CODE_REVIEW,
+                    passed=True,
+                    evidence=verification_evidence,
+                )
+                FlowInstanceCountermeasureTest.objects.create(
+                    flow_countermeasure=instance,
+                    verification_test=test,
+                )
+
+        return instance
 
 
 class VerificationTestSerializer(serializers.ModelSerializer):

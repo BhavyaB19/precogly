@@ -13,6 +13,7 @@ export function CountermeasureStatusButtons({
   onChange,
   onPlannedWithoutOwner,
   onWaivedWithoutReason,
+  onVerifiedWithoutEvidence,
 }: {
   status: CountermeasureStatus
   isPlatformLevel: boolean
@@ -21,6 +22,8 @@ export function CountermeasureStatusButtons({
   onChange: (status: CountermeasureStatus) => void
   onPlannedWithoutOwner: () => void
   onWaivedWithoutReason: () => void
+  /** Called instead of onChange when user clicks Verified — lets the parent show the evidence dialog. */
+  onVerifiedWithoutEvidence: () => void
 }) {
   const statuses: CountermeasureStatus[] = isSecurityTeam
     ? ['platform', 'gap', 'planned', 'in_progress', 'verified', 'waived']
@@ -35,6 +38,11 @@ export function CountermeasureStatusButtons({
     // If clicking "Waived", trigger waiver reason input first
     if (newStatus === 'waived') {
       onWaivedWithoutReason()
+      return
+    }
+    // If clicking "Verified", require evidence before updating
+    if (newStatus === 'verified') {
+      onVerifiedWithoutEvidence()
       return
     }
     onChange(newStatus)

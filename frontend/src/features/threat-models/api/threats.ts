@@ -498,7 +498,7 @@ export function useUpdateCountermeasure() {
       data,
     }: {
       countermeasureId: number
-      data: Partial<ComponentInstanceCountermeasure>
+      data: Partial<ComponentInstanceCountermeasure> & { verificationEvidence?: string }
     }) => {
       return api.patch<ComponentInstanceCountermeasure>(
         `/component-countermeasures/${countermeasureId}/`,
@@ -525,7 +525,7 @@ export function useUpdateFlowCountermeasure() {
       data,
     }: {
       countermeasureId: number
-      data: Partial<ComponentInstanceCountermeasure>
+      data: Partial<ComponentInstanceCountermeasure> & { verificationEvidence?: string }
     }) => {
       return api.patch<ComponentInstanceCountermeasure>(
         `/flow-countermeasures/${countermeasureId}/`,

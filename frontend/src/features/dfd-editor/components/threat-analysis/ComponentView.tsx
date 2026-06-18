@@ -59,6 +59,7 @@ import { SeverityAssessmentPanel, type SeverityAssessmentData } from './Severity
 import { ActorImpactPanel, type ActorImpactData } from './ActorImpactPanel'
 import { UserSearchCombobox } from './UserSearchCombobox'
 import { WaiverReasonInput } from './WaiverReasonInput'
+import { VerifyEvidenceDialog } from './VerifyEvidenceDialog'
 import { ComplianceDetailSection } from './ComplianceDetailSection'
 import { CountermeasureStatusButtons } from './CountermeasureStatusButtons'
 import { ComponentTreeItem } from './ComponentTreeItem'
@@ -223,6 +224,11 @@ export function ComponentView({
   // Track which component is being deleted
   const [deleteComponentConfirmFor, setDeleteComponentConfirmFor] = useState<{
     id: number
+    name: string
+  } | null>(null)
+  // Track which countermeasure is waiting for evidence to be marked as verified
+  const [verifyingEvidenceFor, setVerifyingEvidenceFor] = useState<{
+    id: string
     name: string
   } | null>(null)
 
@@ -1376,6 +1382,12 @@ export function ComponentView({
                             onWaivedWithoutReason={() => {
                               setWaivingReasonFor(cm.id)
                             }}
+                            onVerifiedWithoutEvidence={() => {
+                              setVerifyingEvidenceFor({
+                                id: cm.id,
+                                name: cm.countermeasureName || 'this countermeasure',
+                              })
+                            }}
                           />
                           {!cm.owner && cm.status !== 'platform' && (
                             <Button
@@ -1409,6 +1421,24 @@ export function ComponentView({
       </div>
       </ResizablePanel>
       </ResizablePanelGroup>
+
+      {/* Verify Evidence Dialog */}
+      {verifyingEvidenceFor && selectedComponentThreat && (
+        <VerifyEvidenceDialog
+          open={!!verifyingEvidenceFor}
+          countermeasureName={verifyingEvidenceFor.name}
+          onConfirm={(evidence) => {
+            onCountermeasureStatusChange(
+              selectedComponentThreat.id,
+              verifyingEvidenceFor.id,
+              'verified',
+              evidence
+            )
+            setVerifyingEvidenceFor(null)
+          }}
+          onCancel={() => setVerifyingEvidenceFor(null)}
+        />
+      )}
 
       {/* Edit Compliance Mappings Dialog */}
       {editingComplianceFor && (

@@ -487,6 +487,10 @@ class ComponentInstanceCountermeasureViewSet(viewsets.ModelViewSet):
             current_status = serializer.instance.status
             _check_platform_status_permission(self.request.user, current_status, new_status)
         instance = serializer.save()
+        # Record who verified the countermeasure
+        if new_status == "verified":
+            instance.verified_by = self.request.user
+            instance.save(update_fields=["verified_by"])
         recalculate_risks_for_threat(instance.instance_threat, threat_type="component")
 
     @action(detail=False, methods=["post"])
@@ -546,6 +550,10 @@ class FlowInstanceCountermeasureViewSet(viewsets.ModelViewSet):
             current_status = serializer.instance.status
             _check_platform_status_permission(self.request.user, current_status, new_status)
         instance = serializer.save()
+        # Record who verified the countermeasure
+        if new_status == "verified":
+            instance.verified_by = self.request.user
+            instance.save(update_fields=["verified_by"])
         recalculate_risks_for_threat(instance.flow_threat, threat_type="flow")
 
     @action(detail=False, methods=["post"])

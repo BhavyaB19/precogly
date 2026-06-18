@@ -162,12 +162,21 @@ export function useWorkspaceThreatAnalysis(
       // Use the instance ID directly for the API call (always unique)
       const parsed = parseCountermeasureId(countermeasureInstanceId)
 
+      // When verifying, the notes string is the evidence for the VerificationTest record.
+      // For all other statuses, notes goes to evidenceUrl (e.g. waiver reason).
+      const isVerifying = status === 'verified'
+      const extraFields = notes !== undefined
+        ? isVerifying
+          ? { verificationEvidence: notes }
+          : { evidenceUrl: notes }
+        : {}
+
       if (parsed.type === 'component' && parsed.id !== null) {
         updateCountermeasureMutation.mutate({
           countermeasureId: parsed.id,
           data: {
             status: status as 'platform' | 'gap' | 'planned' | 'in_progress' | 'verified' | 'waived',
-            ...(notes !== undefined && { evidenceUrl: notes }),
+            ...extraFields,
           },
         })
       } else if (parsed.type === 'flow' && parsed.id !== null) {
@@ -175,7 +184,7 @@ export function useWorkspaceThreatAnalysis(
           countermeasureId: parsed.id,
           data: {
             status: status as 'platform' | 'gap' | 'planned' | 'in_progress' | 'verified' | 'waived',
-            ...(notes !== undefined && { evidenceUrl: notes }),
+            ...extraFields,
           },
         })
       }
@@ -193,7 +202,7 @@ export function useWorkspaceThreatAnalysis(
               return {
                 ...cm,
                 status,
-                ...(notes !== undefined && { notes }),
+                ...(!isVerifying && notes !== undefined && { notes }),
                 updatedAt: new Date().toISOString(),
               }
             }),
